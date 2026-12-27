@@ -1,0 +1,385 @@
+import { Button, Slider, CheckBox, ScrollView, TextEdit, LineEdit } from "std-widgets.slint";
+
+export struct Labels {
+    settings: string,
+    latest: string,
+    checking: string,
+    unavailable: string,
+    github: string,
+    bad: string,
+    good: string,
+    bad-hint: string,
+    good-hint: string,
+    bad-placeholder: string,
+    good-placeholder: string,
+    email: string,
+    send: string,
+    sending: string,
+    sent: string,
+    failed: string,
+    empty-email: string,
+    empty-message: string,
+    language: string,
+    size: string,
+    follow: string,
+    close: string,
+    save-failed: string,
+    pause: string,
+    resume: string,
+    exit: string,
+    style: string,
+    opacity: string,
+    reach: string,
+    bullet-range: string,
+    show-companion: string,
+    breathing: string,
+    launch: string,
+    start-tray: string,
+    releases: string,
+    download: string,
+    check: string,
+    new-version: string,
+    not-checked: string,
+    feedback: string,
+    privacy: string,
+    ready: string,
+    tray-active: string,
+    tray-failed: string,
+    startup-on: string,
+    startup-off: string,
+    startup-error: string,
+    open-failed: string,
+    overlay-failed: string,
+    hook-failed: string,
+}
+
+export struct StylePreview { name: string, thumbnail: image }
+
+component StyleCard inherits Rectangle {
+    in property <StylePreview> item;
+    in property <bool> selected;
+    callback picked();
+    border-radius: 10px;
+    background: root.selected ? #fff0d7 : hit.has-hover ? #fff9ef : #ffffff;
+    border-width: root.selected || focus.has-focus ? 2px : 1px;
+    border-color: root.selected ? #c88a49 : focus.has-focus ? #c7a586 : #eadfd2;
+    forward-focus: focus;
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return { root.picked(); return accept; }
+            return reject;
+        }
+    }
+    VerticalLayout {
+        padding: 7px;
+        spacing: 4px;
+        Rectangle {
+            background: #faf5ee;
+            border-radius: 6px;
+            clip: true;
+            vertical-stretch: 1;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.item.thumbnail;
+                image-fit: contain;
+            }
+        }
+        HorizontalLayout {
+            height: 23px;
+            spacing: 6px;
+            Rectangle {
+                width: 17px; height: 17px; y: 3px;
+                border-radius: 9px;
+                border-width: 1.5px;
+                border-color: root.selected ? #b97a39 : #baaa9d;
+                background: #ffffff;
+                Rectangle {
+                    x: 4px; y: 4px; width: 9px; height: 9px; border-radius: 5px;
+                    background: #b97a39;
+                    visible: root.selected;
+                }
+            }
+            Text {
+                text: root.item.name;
+                font-size: 12px;
+                color: #49382f;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+        }
+    }
+    hit := TouchArea { clicked => { focus.focus(); root.picked(); } }
+}
+
+component PercentControl inherits Rectangle {
+    in property <string> label;
+    in property <bool> available: true;
+    in property <float> minimum;
+    in property <float> maximum;
+    in-out property <float> value;
+    VerticalLayout {
+        spacing: 3px;
+        HorizontalLayout {
+            Text { text: root.label; font-size: 13px; color: root.available ? #59473e : #a99d91; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            Text { text: root.available ? round(root.value * 100) + "%" : "—"; font-size: 13px; font-weight: 600; color: root.available ? #654629 : #a99d91; }
+        }
+        Slider {
+            enabled: root.available;
+            minimum: root.minimum; maximum: root.maximum;
+            step: 0.05; value <=> root.value;
+            changed(v) => { root.value = round(v*20)/20; }
+        }
+    }
+}
+
+// A language selector with a single authoritative selection. The label is
+// derived from the saved language, not from an independent ComboBox index.
+component LanguagePicker inherits Rectangle {
+    in property <[string]> items;
+    in property <int> selected-index;
+    in property <string> selected-name;
+    callback picked(int);
+    min-width: 260px;
+    max-width: 370px;
+    height: 34px;
+    Button {
+        width: parent.width;
+        height: parent.height;
+        text: root.selected-name + "  ▾";
+        clicked => { language-popup.show(); }
+    }
+    language-popup := PopupWindow {
+        x: 0px;
+        y: root.height + 3px;
+        width: root.width;
+        height: root.items.length * 34px + 10px;
+        Rectangle {
+            background: #fffdfa;
+            border-color: #dccbb9;
+            border-width: 1px;
+            border-radius: 6px;
+            VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                for item[i] in root.items: Button {
+                    height: 32px;
+                    text: (root.selected-index == i ? "✓  " : "") + item;
+                    clicked => { root.picked(i); language-popup.close(); }
+                }
+            }
+        }
+    }
+}
+
+export component Settings inherits Window {
+    title: "Cursor Director";
+    icon: root.app-icon;
+    in property <image> app-icon;
+    preferred-width: 840px;
+    preferred-height: 850px;
+    min-width: 700px;
+    min-height: 680px;
+    background: #fff8ef;
+    in property <string> ui-font-family;
+    default-font-family: root.ui-font-family;
+    in property <Labels> labels;
+    in property <[string]> languages;
+    in property <int> language-index: 2;
+    out property <string> selected-language-name:
+        root.language-index >= 0 && root.language-index < root.languages.length
+        ? root.languages[root.language-index] : "";
+    callback language-changed(int);
+    in property <[StylePreview]> styles;
+    in-out property <bool> effect-enabled: true;
+    in-out property <int> style-index: 0;
+    in-out property <float> scale-factor: 1.0;
+    in-out property <float> alpha: 0.90;
+    in-out property <float> follow-speed: 1.0;
+    in-out property <float> reach: 1.0;
+    in-out property <bool> idle-animation: true;
+    in property <bool> windows-available: true;
+    in-out property <bool> autostart: false;
+    in-out property <bool> start-hidden: true;
+    in property <string> current-version: "0.4.8";
+    in-out property <string> latest-version;
+    in-out property <int> version-state: 0;
+    in-out property <bool> update-available: false;
+    in-out property <bool> feedback-open: false;
+    in-out property <bool> feedback-sending: false;
+    in-out property <int> mood: 0;
+    in-out property <int> feedback-state: 0;
+    in-out property <string> feedback-message;
+    in-out property <string> feedback-email;
+    callback startup-changed(bool);
+    callback check-version();
+    callback open-project();
+    callback open-releases();
+    callback send-feedback();
+    in property <bool> can-hide: false;
+    in-out property <int> status-code: 0;
+    property <string> status: root.status-code == 1 ? root.labels.tray-active : root.status-code == 2 ? root.labels.tray-failed : root.status-code == 3 ? root.labels.startup-on : root.status-code == 4 ? root.labels.startup-off : root.status-code == 5 ? root.labels.startup-error : root.status-code == 6 ? root.labels.open-failed : root.status-code == 7 ? root.labels.overlay-failed : root.status-code == 8 ? root.labels.hook-failed : root.status-code == 9 ? root.labels.save-failed : root.labels.ready;
+    callback hide-requested();
+    callback quit-requested();
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 10px;
+            Image { source: root.app-icon; width: 44px; height: 44px; image-fit: contain; }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                Text { text: "Cursor Director"; font-size: 24px; font-weight: 700; color: #3e302c; }
+                Text { text: "v" + root.current-version + "  ·  " + (root.version-state == 1 ? root.labels.checking : root.version-state == 2 ? (root.update-available ? root.labels.new-version + ": v" + root.latest-version : root.labels.latest + ": v" + root.latest-version) : root.version-state == 3 ? root.labels.unavailable : root.labels.not-checked); font-size: 12px; color: #78665c; overflow: elide; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: root.update-available ? root.labels.download : root.labels.releases; clicked => { root.open-releases(); } }
+            Button { text: root.labels.github; clicked => { root.open-project(); } }
+        }
+        HorizontalLayout {
+            CheckBox { text: root.labels.show-companion; checked <=> root.effect-enabled; }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: root.labels.check; enabled: root.windows-available && root.version-state != 1; clicked => { root.check-version(); } }
+        }
+        HorizontalLayout {
+            Text { text: root.labels.language; color: #59473e; font-size: 13px; vertical-alignment: center; }
+            LanguagePicker {
+                items: root.languages;
+                selected-index: root.language-index;
+                selected-name: root.selected-language-name;
+                picked(i) => { root.language-changed(i); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        Text { text: root.labels.style; color: #3e302c; font-size: 15px; font-weight: 600; }
+        gallery := ScrollView {
+            vertical-stretch: 1;
+            viewport-width: self.width;
+            viewport-height: ceil(root.styles.length / 4) * 113px;
+            Rectangle {
+                width: gallery.width - 12px;
+                height: gallery.viewport-height;
+                for item[i] in root.styles: StyleCard {
+                    x: mod(i,4) * (parent.width+8px)/4;
+                    y: floor(i/4) * 113px;
+                    width: (parent.width - 24px)/4;
+                    height: 105px;
+                    item: item;
+                    selected: root.style-index == i;
+                    picked => { root.style-index = i; }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: #e7d9c9; }
+        HorizontalLayout {
+            spacing: 17px;
+            PercentControl { label: root.labels.size; minimum: 0.6; maximum: 1.5; value <=> root.scale-factor; }
+            PercentControl { label: root.labels.opacity; minimum: 0.25; maximum: 1.0; value <=> root.alpha; }
+            PercentControl { label: root.labels.follow; minimum: 0.5; maximum: 2.0; value <=> root.follow-speed; }
+            PercentControl {
+                label: root.style-index == 7 ? root.labels.bullet-range : root.labels.reach;
+                available: root.style-index != 9 && root.style-index != 10;
+                minimum: 0; maximum: 1.0; value <=> root.reach;
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            CheckBox { text: root.labels.breathing; checked <=> root.idle-animation; }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            CheckBox {
+                text: root.labels.launch; checked <=> root.autostart;
+                enabled: root.windows-available;
+                toggled => { root.startup-changed(self.checked); }
+            }
+            CheckBox {
+                text: root.labels.start-tray; checked <=> root.start-hidden;
+                enabled: root.windows-available && root.autostart;
+            }
+        }
+        Rectangle { height: 1px; background: #e7d9c9; }
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: root.labels.feedback; color: #3e302c; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                text: root.labels.bad; enabled: root.windows-available && !root.feedback-sending;
+                clicked => { root.feedback-open = !(root.feedback-open && root.mood == 1); root.mood = 1; root.feedback-state = 0; }
+            }
+            Button {
+                text: root.labels.good; enabled: root.windows-available && !root.feedback-sending;
+                clicked => { root.feedback-open = !(root.feedback-open && root.mood == 2); root.mood = 2; root.feedback-state = 0; }
+            }
+        }
+        if root.feedback-open: VerticalLayout {
+            spacing: 8px;
+            vertical-stretch: 0;
+            Text {
+                text: root.mood == 1 ? root.labels.bad-hint : root.labels.good-hint;
+                font-size: 14px;
+                color: #59473e;
+                wrap: word-wrap;
+                vertical-stretch: 0;
+            }
+            TextEdit {
+                text <=> root.feedback-message;
+                placeholder-text: root.mood == 1 ? root.labels.bad-placeholder : root.labels.good-placeholder;
+                font-size: 14px;
+                wrap: word-wrap;
+                enabled: !root.feedback-sending;
+                height: 100px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                vertical-stretch: 0;
+                height: 36px;
+                Text {
+                    text: root.labels.email;
+                    font-size: 13px;
+                    color: #59473e;
+                    vertical-alignment: center;
+                }
+                LineEdit {
+                    text <=> root.feedback-email;
+                    placeholder-text: "name@example.com";
+                    font-size: 14px;
+                    enabled: !root.feedback-sending;
+                    horizontal-stretch: 1;
+                    height: 36px;
+                }
+                Button {
+                    text: root.feedback-sending ? root.labels.sending : root.labels.send;
+                    height: 36px;
+                    enabled: !root.feedback-sending;
+                    clicked => { root.send-feedback(); }
+                }
+            }
+            Text {
+                text: root.labels.privacy;
+                font-size: 12px;
+                color: #78665c;
+                wrap: word-wrap;
+                vertical-stretch: 0;
+            }
+            if root.feedback-state != 0: Text {
+                text: root.feedback-state == 1 ? root.labels.sending : root.feedback-state == 2 ? root.labels.sent : root.feedback-state == 3 ? root.labels.failed : root.feedback-state == 4 ? root.labels.empty-message : root.feedback-state == 5 ? root.labels.empty-email : "";
+                font-size: 13px;
+                color: root.feedback-state >= 3 ? #a44639 : #54734b;
+                wrap: word-wrap;
+                vertical-stretch: 0;
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            Text { text: root.status; color: #78665c; font-size: 12px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            Button { text: root.labels.close; enabled: root.can-hide; clicked => { root.hide-requested(); } }
+            Button { text: root.labels.exit; clicked => { root.quit-requested(); } }
+        }
+    }
+}
